@@ -32,6 +32,15 @@ export class SyncApiClient {
     };
   }
 
+  private header(headers: Record<string, string> | undefined, name: string): string | undefined {
+    if (!headers) return undefined;
+    const target = name.toLowerCase();
+    for (const [key, value] of Object.entries(headers)) {
+      if (key.toLowerCase() === target) return value;
+    }
+    return undefined;
+  }
+
   async health(): Promise<void> {
     const response = await requestUrl({
       url: `${this.baseUrl()}/health`,
@@ -57,9 +66,11 @@ export class SyncApiClient {
     if (response.status !== 200) {
       throw new Error(`Cannot read remote manifest: HTTP ${response.status}.`);
     }
+    const rawEtag = this.header(response.headers, "etag")?.trim();
+    const etag = rawEtag ? rawEtag.replace(/^W\//i, "").replace(/^"(.*)"$/, "$1") : undefined;
     return {
       exists: true,
-      etag: response.headers.etag ?? response.headers.ETag,
+      etag,
       payload: response.arrayBuffer
     };
   }

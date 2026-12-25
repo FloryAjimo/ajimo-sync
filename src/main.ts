@@ -214,7 +214,6 @@ export default class PrivateSyncPlugin extends Plugin {
       this.periodicTimer = window.setInterval(() => {
         this.scheduleAutoSync("периодическая проверка", 0);
       }, minutes * 60_000);
-      this.registerInterval(this.periodicTimer);
     }
 
     this.refreshStatusFromState();

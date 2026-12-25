@@ -70,7 +70,7 @@ export class PrivateSyncSettingTab extends PluginSettingTab {
           setting.addText((text) => {
             text.inputEl.type = "password";
             text.setValue(this.plugin.data.settings.apiToken).onChange(async (value) => {
-              this.plugin.data.settings.apiToken = value;
+              this.plugin.data.settings.apiToken = value.trim();
               await this.plugin.savePluginData();
               this.plugin.reconfigureAutoSync();
             });
@@ -210,7 +210,7 @@ export class PrivateSyncSettingTab extends PluginSettingTab {
       },
       {
         name: "Смена ключа",
-        desc: "Не меняйте ключ после загрузки данных на сервер. В v0.2 ротация ключей ещё не реализована.",
+        desc: "Не меняйте ключ после загрузки данных на сервер. Ротация ключей пока не реализована.",
         searchable: false,
         render: (setting) => {
           setting.settingEl.addClass("private-sync-warning");
@@ -222,7 +222,7 @@ export class PrivateSyncSettingTab extends PluginSettingTab {
         items: [
           {
             name: "Синхронизировать темы и CSS-сниппеты",
-            desc: "Включите на устройствах, между которыми нужно переносить файлы оформления. Активную тему и сниппеты выбирайте на каждом устройстве. После загрузки обновите список сниппетов в Obsidian.",
+            desc: "Включите на устройствах, между которыми нужно переносить файлы оформления. После загрузки обновите список сниппетов в Obsidian.",
             render: (setting) => {
               setting.addToggle((toggle) =>
                 toggle.setValue(this.plugin.data.settings.syncAppearance === true).onChange(async (value) => {
@@ -310,7 +310,7 @@ export class PrivateSyncSettingTab extends PluginSettingTab {
         items: [
           {
             name: "Включить автосинхронизацию",
-            desc: "По умолчанию после обновления выключена. Сначала рекомендуется выполнить одну ручную синхронизацию.",
+            desc: "По умолчанию выключена. Сначала рекомендуется выполнить одну ручную синхронизацию.",
             render: (setting) => {
               setting.addToggle((toggle) =>
                 toggle.setValue(this.plugin.data.settings.autoSyncEnabled).onChange(async (value) => {

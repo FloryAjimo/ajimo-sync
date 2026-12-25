@@ -60,12 +60,14 @@ export class SyncEngine {
       this.pluginSettingsPaths = await listSelectedSettingsPaths(this.configFiles, this.settings.pluginSettingsIds);
 
       const remoteResponse = await api.getManifest();
+      let remoteEtag = remoteResponse.etag;
       let manifest: RemoteManifest;
       if (remoteResponse.exists) {
         if (!remoteResponse.payload) throw new Error("Remote manifest payload is empty.");
         manifest = await decryptJson<RemoteManifest>(remoteResponse.payload, this.settings.vaultKeyBase64);
         this.validateManifest(manifest);
-        await this.acceptManifest(manifest, remoteResponse.payload);
+        const remoteDigest = await this.acceptManifest(manifest, remoteResponse.payload);
+        remoteEtag ??= remoteDigest;
         manifest.entries = Object.assign(Object.create(null), manifest.entries);
       } else {
         if (this.state.manifestCheckpoint || this.state.manifestEtag || Object.keys(this.state.entries).length > 0) {
@@ -103,11 +105,11 @@ export class SyncEngine {
         manifest.generation += 1;
         const encrypted = await encryptJson(manifest, this.settings.vaultKeyBase64);
         const digest = await sha256Hex(encrypted);
-        const etag = await api.putManifest(encrypted, remoteResponse.etag);
+        const etag = await api.putManifest(encrypted, remoteEtag);
         this.state.manifestEtag = etag;
         this.state.manifestCheckpoint = { generation: manifest.generation, digest };
       } else {
-        this.state.manifestEtag = remoteResponse.etag;
+        this.state.manifestEtag = remoteEtag;
       }
 
       if (pluginLists.comparison) this.state.pluginComparison = pluginLists.comparison;
@@ -369,7 +371,7 @@ export class SyncEngine {
     }
   }
 
-  private async acceptManifest(manifest: RemoteManifest, payload: ArrayBuffer): Promise<void> {
+  private async acceptManifest(manifest: RemoteManifest, payload: ArrayBuffer): Promise<string> {
     const digest = await sha256Hex(payload);
     const checkpoint = this.state.manifestCheckpoint;
     if (checkpoint && (manifest.generation < checkpoint.generation ||
@@ -382,7 +384,7 @@ export class SyncEngine {
       const history = this.configHistory(group);
       if (history) this.checkEntryHistory(history, manifest[CONFIG_INDEX[group]] ?? {}, path => this.includesConfigPath(group, path));
     }
-    if (checkpoint?.digest === digest) return;
+    if (checkpoint?.digest === digest) return digest;
 
     // Save the authenticated version before applying it. A later error can leave some files changed.
     this.state.manifestCheckpoint = { generation: manifest.generation, digest };
@@ -393,6 +395,7 @@ export class SyncEngine {
       else delete this.state.manifestCheckpoint;
       throw error;
     }
+    return digest;
   }
 
   private checkEntryHistory(
